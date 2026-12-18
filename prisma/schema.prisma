@@ -1,0 +1,297 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  CLIENT
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum InterestStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL_SENT
+  CONVERTED
+  LOST
+}
+
+enum NotificationType {
+  CLIENT_REGISTERED
+  PROFILE_COMPLETED
+  SERVICE_INTEREST
+  CONTACT_ENQUIRY
+  LEAD_UPDATED
+}
+
+model User {
+  id                   String            @id @default(cuid())
+  name                 String?
+  email                String?           @unique
+  emailVerified        DateTime?
+  image                String?
+  role                 UserRole          @default(CLIENT)
+  status               AccountStatus     @default(ACTIVE)
+  profileCompletedAt   DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  accounts             Account[]
+  sessions             Session[]
+  profile              UserProfile?
+  interests            ServiceInterest[] @relation("ClientInterests")
+  leads                Lead[]            @relation("LeadClient")
+  assignedLeads        Lead[]            @relation("LeadAssignee")
+  activities           LeadActivity[]
+  notifications        Notification[]    @relation("AdminNotifications")
+  clientNotifications  Notification[]    @relation("ClientNotifications")
+  contactMessages      ContactMessage[]
+  createdServices      Service[]         @relation("ServiceCreator")
+  mediaAssets          MediaAsset[]
+  approvedTestimonials Testimonial[]     @relation("TestimonialApprover")
+  auditLogs            AdminAuditLog[]
+
+  @@index([role, status])
+  @@index([createdAt])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model UserProfile {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  fullName             String
+  phone                String?
+  organization         String?
+  designation          String?
+  location             String?
+  privacyConsentAt     DateTime?
+  privacyNoticeVersion String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Service {
+  id          String            @id @default(cuid())
+  name        String
+  category    String
+  slug        String            @unique
+  summary     String
+  description String            @db.Text
+  offerings   Json
+  problems    Json
+  process     Json
+  tools       Json
+  faqs        Json
+  icon        String            @default("layers")
+  imageUrl    String?
+  published   Boolean           @default(true)
+  sortOrder   Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  createdById String?
+  createdBy   User?             @relation("ServiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  interests   ServiceInterest[]
+
+  @@index([published, sortOrder])
+  @@index([category])
+}
+
+model ServiceInterest {
+  id                   String         @id @default(cuid())
+  clientId             String
+  serviceId            String
+  clientNameSnapshot   String
+  clientEmailSnapshot  String
+  clientPhoneSnapshot  String?
+  organizationSnapshot String?
+  serviceNameSnapshot  String
+  categorySnapshot     String
+  status               InterestStatus @default(NEW)
+  privacyConsentAt     DateTime
+  privacyNoticeVersion String         @default("2026-12")
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  client               User           @relation("ClientInterests", fields: [clientId], references: [id], onDelete: Cascade)
+  service              Service        @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  lead                 Lead?
+  notifications        Notification[]
+
+  @@unique([clientId, serviceId])
+  @@index([clientId, createdAt])
+  @@index([serviceId, createdAt])
+}
+
+model Lead {
+  id                String           @id @default(cuid())
+  clientId          String?
+  serviceInterestId String?          @unique
+  contactMessageId  String?          @unique
+  assignedToId      String?
+  status            LeadStatus       @default(NEW)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  client            User?            @relation("LeadClient", fields: [clientId], references: [id], onDelete: SetNull)
+  serviceInterest   ServiceInterest? @relation(fields: [serviceInterestId], references: [id], onDelete: SetNull)
+  contactMessage    ContactMessage?  @relation(fields: [contactMessageId], references: [id], onDelete: SetNull)
+  assignedTo        User?            @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  activities        LeadActivity[]
+
+  @@index([status, updatedAt])
+  @@index([clientId])
+  @@index([assignedToId])
+}
+
+model LeadActivity {
+  id        String   @id @default(cuid())
+  leadId    String
+  userId    String
+  type      String
+  notes     String   @db.Text
+  createdAt DateTime @default(now())
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([leadId, createdAt])
+}
+
+model Notification {
+  id                String           @id @default(cuid())
+  recipientAdminId  String
+  clientId          String?
+  serviceInterestId String?
+  contactMessageId  String?
+  type              NotificationType
+  message           String
+  readAt            DateTime?
+  createdAt         DateTime         @default(now())
+  recipient         User             @relation("AdminNotifications", fields: [recipientAdminId], references: [id], onDelete: Cascade)
+  client            User?            @relation("ClientNotifications", fields: [clientId], references: [id], onDelete: SetNull)
+  serviceInterest   ServiceInterest? @relation(fields: [serviceInterestId], references: [id], onDelete: SetNull)
+  contactMessage    ContactMessage?  @relation(fields: [contactMessageId], references: [id], onDelete: SetNull)
+
+  @@index([recipientAdminId, readAt, createdAt])
+}
+
+model ContactMessage {
+  id                   String         @id @default(cuid())
+  clientId             String?
+  name                 String
+  email                String
+  phone                String?
+  organization         String?
+  serviceOfInterest    String?
+  description          String         @db.Text
+  preferredContact     String         @default("email")
+  privacyConsentAt     DateTime
+  privacyNoticeVersion String         @default("2026-12")
+  createdAt            DateTime       @default(now())
+  client               User?          @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  lead                 Lead?
+  notifications        Notification[]
+
+  @@index([createdAt])
+  @@index([email])
+}
+
+model MediaAsset {
+  id           String   @id @default(cuid())
+  fileName     String
+  contentType  String
+  storageKey   String   @unique
+  publicUrl    String?
+  uploadedById String
+  createdAt    DateTime @default(now())
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+}
+
+model SiteSetting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model Testimonial {
+  id           String   @id @default(cuid())
+  clientName   String
+  feedback     String   @db.Text
+  approved     Boolean  @default(false)
+  approvedById String?
+  createdAt    DateTime @default(now())
+  approvedBy   User?    @relation("TestimonialApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([approved, createdAt])
+}
+
+model RateLimitCounter {
+  key     String   @id
+  hits    Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  createdAt  DateTime @default(now())
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+}
