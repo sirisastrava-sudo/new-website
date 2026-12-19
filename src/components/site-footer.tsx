@@ -6,7 +6,7 @@ export function SiteFooter() {
   const address = process.env.NEXT_PUBLIC_COMPANY_ADDRESS;
 
   return (
-    <footer className="site-footer">
+    <footer className="site-footer" id="site-footer">
       <div className="container footer-grid">
         <div>
           <Link className="wordmark footer-wordmark" href="/">

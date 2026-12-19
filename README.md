@@ -45,6 +45,18 @@ The seed command creates the four editable service categories and blank contact 
 
 The public Home, About Us, Services, service-detail, and Contact Us pages can render without a database. When `DATABASE_URL` is unset, the site labels itself as a preview and displays the same starter service copy used by the database seed. The contact form is disabled and does not send or store information; service-interest actions stay inactive. Sign-up and login pages remain visible, but authentication requires both a configured database and Google OAuth credentials. This preview fallback does not affect the database-backed APIs or replace persisted data when a database is configured.
 
+### Home page (3D scroll experience)
+
+The Home route is a five-scene, scroll-driven experience built with one client-only React Three Fiber canvas behind server-rendered, semantic HTML: Transform, Our Services, Consultant/Innovator/Incubator, The New Creation Cycle, and the SASTRAVA finale. Scene copy, links and interactions remain available if WebGL is unsupported, the WebGL context is lost, or reduced motion is enabled. The supplied visual references are optimized local poster images in `public/home/`; they contain no live page copy.
+
+The scene order and timing are in `src/components/home/scroll/sceneTimeline.ts`. `src/app/globals.css` sizes the scene sections and transition spacers to 700svh total (600svh scroll travel plus the final viewport hold), matching the 0–1 scene ranges. Change the range constants and the corresponding section/spacer sizes together. The camera moves only in the four transition windows and holds at each scene; `progressStore.ts` provides a shared normalized scroll value. `quality.ts` sets capped high/medium/low rendering tiers, and the renderer can downgrade once after its initial frame-time sample. The particle cloud and pixel ratio follow the selected tier; coarse-pointer devices use the low tier.
+
+```sh
+npm run test:e2e:home
+```
+
+This dedicated Playwright workflow starts a database-free preview server and covers scene content, navigation, keyboard role details, reduced motion, WebGL fallback, and a narrow mobile viewport. It does not run the database-resetting test setup used by the full application E2E suite. Install the Playwright Chromium browser first if needed with `npx playwright install chromium`.
+
 ## Google OAuth
 
 1. Create a Google OAuth client in the Google Cloud project owned by SASTRAVA.

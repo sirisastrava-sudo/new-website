@@ -16,7 +16,7 @@ test("public navigation and contact enquiry are functional", async ({ page }) =>
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(navigation.getByRole("link")).toHaveText(["Home", "About Us", "Services", "Contact Us"]);
-  await expect(page.getByRole("heading", { name: /Ideas into impact/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "TRANSFORM", level: 1 })).toBeVisible();
   await page.goto("/contact");
   await page.getByLabel("Full name").fill("Development Visitor");
   await page.getByLabel("Email address").fill("visitor@example.invalid");

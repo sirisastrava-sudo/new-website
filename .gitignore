@@ -3,6 +3,8 @@ node_modules/
 next-env.d.ts
 out/
 coverage/
+playwright-report/
+/test-results/
 /public/uploads/
 .env
 .env.local
