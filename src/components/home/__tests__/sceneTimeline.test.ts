@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   cameraDepth,
   easeInOutCubic,
+  progressForSceneIndex,
+  SCENE_IDS,
   SCENE_RANGES,
   sceneIndexAt,
   sceneProgress,
@@ -25,6 +27,7 @@ describe("home scene timeline", () => {
     expect(cameraDepth(0.74)).toBe(-30);
     expect(cameraDepth(0.96)).toBe(-40);
     expect(cameraDepth(1)).toBe(-40);
+    expect(SCENE_IDS).toEqual(["brand", "cycle", "roles", "services", "transform"]);
     let previousDepth = cameraDepth(0);
     for (let index = 1; index <= 100; index += 1) {
       const depth = cameraDepth(index / 100);
@@ -41,6 +44,9 @@ describe("home scene timeline", () => {
     expect(sceneIndexAt(0.6)).toBe(2);
     expect(sceneIndexAt(0.8)).toBe(3);
     expect(sceneIndexAt(1)).toBe(4);
+    expect(sceneIndexAt(0.2)).toBe(0);
+    expect(progressForSceneIndex(0)).toBe(0.09);
+    expect(progressForSceneIndex(4)).toBe(0.98);
   });
 
   it("uses a smooth cubic easing curve", () => {

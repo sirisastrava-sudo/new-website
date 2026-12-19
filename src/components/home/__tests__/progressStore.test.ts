@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getProgress, resetProgress, setProgress, subscribeProgress } from "../scroll/progressStore";
+import { sceneIndexAt } from "../scroll/sceneTimeline";
 
 afterEach(() => {
   resetProgress();
@@ -21,5 +22,12 @@ describe("scroll progress store", () => {
     expect(getProgress()).toBe(0);
     setProgress(3);
     expect(getProgress()).toBe(1);
+  });
+
+  it("resets to the initial SASTRAVA scene", () => {
+    setProgress(0.75);
+    resetProgress();
+    expect(getProgress()).toBe(0);
+    expect(sceneIndexAt(getProgress())).toBe(0);
   });
 });

@@ -6,17 +6,24 @@ test("the public Home renders all five accessible scenes with no database", asyn
 
   await page.goto("/");
   await expect(page.getByRole("status").filter({ hasText: "Preview mode" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "TRANSFORM", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SASTRAVA", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "TRANSFORM", level: 2 })).toBeAttached();
+  expect(await page.locator(".home-scene").evaluateAll((scenes) => scenes.map((scene) => scene.getAttribute("data-scene"))))
+    .toEqual(["brand", "cycle", "roles", "services", "transform"]);
+  expect(await page.locator(".home-progress__link").evaluateAll((links) => links.map((link) => link.getAttribute("aria-label"))))
+    .toEqual(["Go to SASTRAVA", "Go to New Creation", "Go to Together", "Go to Services", "Go to Transform"]);
+  await expect(page.locator(".home-progress__link").first()).toHaveAttribute("aria-current", "step");
+  await expect(page.getByRole("link", { name: "Scroll to explore" })).toHaveAttribute("href", "#scene-cycle");
   await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link")).toHaveText([
     "Home", "About Us", "Services", "Contact Us",
   ]);
-  await expect(page.locator("#scene-transform")).toBeVisible();
+  await expect(page.locator("#scene-brand")).toBeVisible();
 
   const scenes = [
-    { selector: "#scene-services", heading: "OUR SERVICES" },
-    { selector: "#scene-roles", heading: /WE DON'T JUST ADVISE\./ },
     { selector: "#scene-cycle", heading: "The New Creation Cycle" },
-    { selector: "#scene-brand", heading: "SASTRAVA" },
+    { selector: "#scene-roles", heading: /WE DON'T JUST ADVISE\./ },
+    { selector: "#scene-services", heading: "OUR SERVICES" },
+    { selector: "#scene-transform", heading: "TRANSFORM" },
   ];
   for (const scene of scenes) {
     await page.locator(scene.selector).scrollIntoViewIfNeeded();
@@ -55,7 +62,7 @@ test("role cards are keyboard operable and Escape closes their details", async (
 test("reduced motion presents the poster fallback and the complete live copy", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "TRANSFORM", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SASTRAVA", level: 1 })).toBeVisible();
   await expect(page.getByTestId("home-stage")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "DIGITAL LEARNING" })).toBeAttached();
   await page.locator("#scene-cycle").scrollIntoViewIfNeeded();
@@ -71,7 +78,7 @@ test("WebGL failure selects the same static visual and keeps service links usabl
     });
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "TRANSFORM", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SASTRAVA", level: 1 })).toBeVisible();
   await expect(page.getByTestId("home-stage")).toHaveCount(0);
   await expect(page.locator(".home-experience--static .home-scene__poster").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Explore Services" })).toBeAttached();
@@ -80,8 +87,8 @@ test("WebGL failure selects the same static visual and keeps service links usabl
 test("the mobile Home fits a narrow viewport without horizontal scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "TRANSFORM", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: /CREATE/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SASTRAVA", level: 1 })).toBeVisible();
+  await expect(page.locator("#scene-transform").getByRole("link", { name: /CREATE/ })).toBeAttached();
   await page.locator("#scene-services").scrollIntoViewIfNeeded();
   await expect(page.getByRole("heading", { name: "CONTENT & MEDIA" })).toBeVisible();
   const widths = await page.evaluate(() => ({

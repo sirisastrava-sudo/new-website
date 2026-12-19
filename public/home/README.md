@@ -4,10 +4,10 @@ These five local PNG posters are optimized visual references supplied for the SA
 
 | File | Scene |
 |---|---|
-| `01-transform.png` | Transform |
-| `02-our-services.png` | Our Services |
-| `03-consultant-innovator-incubator.png` | Consultant, Innovator and Incubator |
+| `05-sastrava-logo.png` | SASTRAVA opening scene |
 | `04-new-creation-cycle.png` | The New Creation Cycle |
-| `05-sastrava-logo.png` | SASTRAVA finale |
+| `03-consultant-innovator-incubator.png` | Consultant, Innovator and Incubator |
+| `02-our-services.png` | Our Services |
+| `01-transform.png` | Transform |
 
 The poster images are decorative. Scene sections provide the accessible, live text and links independently of image loading and WebGL support.

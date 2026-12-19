@@ -251,11 +251,11 @@ export function SceneWorld({ particleCount }: { particleCount: number }) {
       <pointLight position={[-5, 2, 4]} intensity={24} color={HOME_COLORS.teal} distance={14} />
       <pointLight position={[4, -2, -18]} intensity={18} color={HOME_COLORS.gold} distance={16} />
       <Atmosphere count={particleCount} />
-      <TransformWorld position={[0, 0, 0]} />
-      <ServiceWorld position={[0, 0, -SCENE_SPACING]} />
+      <BrandWorld position={[0, 0, 0]} />
+      <CycleWorld position={[0, 0, -SCENE_SPACING]} />
       <RolesWorld position={[0, 0, -SCENE_SPACING * 2]} />
-      <CycleWorld position={[0, 0, -SCENE_SPACING * 3]} />
-      <BrandWorld position={[0, 0, -SCENE_SPACING * 4]} />
+      <ServiceWorld position={[0, 0, -SCENE_SPACING * 3]} />
+      <TransformWorld position={[0, 0, -SCENE_SPACING * 4]} />
     </>
   );
 }

@@ -128,7 +128,7 @@ export function HomeExperience({ children }: { children: React.ReactNode }) {
       </a>
       {children}
       <ProgressRail />
-      <a className="home-scroll-cue" href="#scene-services">
+      <a className="home-scroll-cue" href={`#scene-${HOME_SCENES[1].id}`}>
         <span>Scroll to explore</span><ArrowDown size={17} aria-hidden="true" />
       </a>
       <span className="home-scroll-top" aria-hidden="true"><ArrowUp size={13} /> SASTRAVA</span>

@@ -11,13 +11,13 @@ import {
 
 describe("home page copy", () => {
   it("keeps all five scenes in the approved order with their fallback art", () => {
-    expect(HOME_SCENES.map(({ id }) => id)).toEqual(["transform", "services", "roles", "cycle", "brand"]);
+    expect(HOME_SCENES.map(({ id }) => id)).toEqual(["brand", "cycle", "roles", "services", "transform"]);
     expect(HOME_SCENES.map(({ image }) => image)).toEqual([
-      "/home/01-transform.png",
-      "/home/02-our-services.png",
-      "/home/03-consultant-innovator-incubator.png",
-      "/home/04-new-creation-cycle.png",
       "/home/05-sastrava-logo.png",
+      "/home/04-new-creation-cycle.png",
+      "/home/03-consultant-innovator-incubator.png",
+      "/home/02-our-services.png",
+      "/home/01-transform.png",
     ]);
   });
 

@@ -1,24 +1,10 @@
 export const HOME_SCENES = [
   {
-    id: "transform",
-    label: "Transform",
-    title: "TRANSFORM",
-    image: "/home/01-transform.png",
-    alt: "Orbit diagram: Learn, Create, Build and Market around Transform.",
-  },
-  {
-    id: "services",
-    label: "Services",
-    title: "OUR SERVICES",
-    image: "/home/02-our-services.png",
-    alt: "Three service cards above a Content and Media strip.",
-  },
-  {
-    id: "roles",
-    label: "Together",
-    title: "WE BUILD. WE INNOVATE. WE GROW TOGETHER.",
-    image: "/home/03-consultant-innovator-incubator.png",
-    alt: "Three connected roles around Your Success.",
+    id: "brand",
+    label: "SASTRAVA",
+    title: "SASTRAVA",
+    image: "/home/05-sastrava-logo.png",
+    alt: "SASTRAVA open-book and tree emblem.",
   },
   {
     id: "cycle",
@@ -28,11 +14,25 @@ export const HOME_SCENES = [
     alt: "A circular flow between Consultant, Incubator and Innovator.",
   },
   {
-    id: "brand",
-    label: "SASTRAVA",
-    title: "SASTRAVA",
-    image: "/home/05-sastrava-logo.png",
-    alt: "SASTRAVA open-book and tree emblem.",
+    id: "roles",
+    label: "Together",
+    title: "WE BUILD. WE INNOVATE. WE GROW TOGETHER.",
+    image: "/home/03-consultant-innovator-incubator.png",
+    alt: "Three connected roles around Your Success.",
+  },
+  {
+    id: "services",
+    label: "Services",
+    title: "OUR SERVICES",
+    image: "/home/02-our-services.png",
+    alt: "Three service cards above a Content and Media strip.",
+  },
+  {
+    id: "transform",
+    label: "Transform",
+    title: "TRANSFORM",
+    image: "/home/01-transform.png",
+    alt: "Orbit diagram: Learn, Create, Build and Market around Transform.",
   },
 ] as const;
 

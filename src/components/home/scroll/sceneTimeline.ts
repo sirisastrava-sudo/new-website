@@ -1,16 +1,16 @@
 export const SCENE_RANGES = {
-  transform: [0, 0.18],
+  brand: [0, 0.18],
   transitionOne: [0.18, 0.24],
-  services: [0.24, 0.44],
+  cycle: [0.24, 0.44],
   transitionTwo: [0.44, 0.5],
   roles: [0.5, 0.68],
   transitionThree: [0.68, 0.74],
-  cycle: [0.74, 0.9],
+  services: [0.74, 0.9],
   transitionFour: [0.9, 0.96],
-  brand: [0.96, 1],
+  transform: [0.96, 1],
 } as const satisfies Record<string, readonly [number, number]>;
 
-export const SCENE_IDS = ["transform", "services", "roles", "cycle", "brand"] as const;
+export const SCENE_IDS = ["brand", "cycle", "roles", "services", "transform"] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 
 const CAMERA_TRANSITIONS = [
@@ -38,11 +38,10 @@ export function easeInOutCubic(value: number): number {
 
 export function sceneIndexAt(progress: number): number {
   const p = clampProgress(progress);
-  if (p < SCENE_RANGES.services[0]) return 0;
-  if (p < SCENE_RANGES.roles[0]) return 1;
-  if (p < SCENE_RANGES.cycle[0]) return 2;
-  if (p < SCENE_RANGES.brand[0]) return 3;
-  return 4;
+  return SCENE_IDS.findIndex((_, index) => {
+    const nextScene = SCENE_IDS[index + 1];
+    return nextScene === undefined || p < SCENE_RANGES[nextScene][0];
+  });
 }
 
 export function cameraDepth(progress: number): number {
@@ -60,5 +59,6 @@ export function cameraDepth(progress: number): number {
 
 export function progressForSceneIndex(index: number): number {
   const safeIndex = Math.min(SCENE_IDS.length - 1, Math.max(0, Math.trunc(index)));
-  return safeIndex / (SCENE_IDS.length - 1);
+  const [start, end] = SCENE_RANGES[SCENE_IDS[safeIndex]];
+  return (start + end) / 2;
 }
