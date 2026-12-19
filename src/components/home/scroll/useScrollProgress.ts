@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { setProgress } from "./progressStore";
+import { updateSceneTimelineLayout } from "./sceneTimeline";
 
 export function useScrollProgress(container: HTMLElement | null): void {
   useEffect(() => {
@@ -9,8 +10,15 @@ export function useScrollProgress(container: HTMLElement | null): void {
 
     const update = () => {
       const bounds = container.getBoundingClientRect();
-      const start = window.scrollY + bounds.top;
       const travel = Math.max(1, container.offsetHeight - window.innerHeight);
+      const start = window.scrollY + bounds.top;
+      const scenes = Array.from(container.querySelectorAll<HTMLElement>(".home-scene"))
+        .map((scene) => {
+          const sceneBounds = scene.getBoundingClientRect();
+          const top = sceneBounds.top - bounds.top;
+          return { top, bottom: top + sceneBounds.height };
+        });
+      updateSceneTimelineLayout(scenes, travel);
       setProgress((window.scrollY - start) / travel);
     };
     let frame = 0;
@@ -24,6 +32,9 @@ export function useScrollProgress(container: HTMLElement | null): void {
     update();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
+    const resizeObserver = new ResizeObserver(onScroll);
+    resizeObserver.observe(container);
+    container.querySelectorAll(".home-scene").forEach((scene) => resizeObserver.observe(scene));
 
     let destroyLenis = () => {};
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -57,6 +68,7 @@ export function useScrollProgress(container: HTMLElement | null): void {
       if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      resizeObserver.disconnect();
       destroyLenis();
     };
   }, [container]);

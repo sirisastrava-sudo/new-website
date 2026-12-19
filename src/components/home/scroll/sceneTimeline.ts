@@ -1,3 +1,16 @@
+type SceneRange = readonly [number, number];
+type SceneRanges = {
+  brand: SceneRange;
+  transitionOne: SceneRange;
+  cycle: SceneRange;
+  transitionTwo: SceneRange;
+  roles: SceneRange;
+  transitionThree: SceneRange;
+  services: SceneRange;
+  transitionFour: SceneRange;
+  transform: SceneRange;
+};
+
 export const SCENE_RANGES = {
   brand: [0, 0.18],
   transitionOne: [0.18, 0.24],
@@ -8,21 +21,50 @@ export const SCENE_RANGES = {
   services: [0.74, 0.9],
   transitionFour: [0.9, 0.96],
   transform: [0.96, 1],
-} as const satisfies Record<string, readonly [number, number]>;
+} as const satisfies SceneRanges;
 
 export const SCENE_IDS = ["brand", "cycle", "roles", "services", "transform"] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 
-export const SCENE_TRANSITIONS = [
-  SCENE_RANGES.transitionOne,
-  SCENE_RANGES.transitionTwo,
-  SCENE_RANGES.transitionThree,
-  SCENE_RANGES.transitionFour,
-] as const;
+export type SceneOffset = { top: number; bottom: number };
+type SceneTransition = readonly [number, number];
 
 type Point3 = readonly [number, number, number];
 export type CameraPose = { position: Point3; target: Point3 };
 export type MutableCameraPose = { position: [number, number, number]; target: [number, number, number] };
+
+let activeRanges: SceneRanges = SCENE_RANGES;
+let activeTransitions: readonly SceneTransition[] = getTransitions(SCENE_RANGES);
+
+function getTransitions(ranges: SceneRanges): readonly SceneTransition[] {
+  return [
+    ranges.transitionOne,
+    ranges.transitionTwo,
+    ranges.transitionThree,
+    ranges.transitionFour,
+  ];
+}
+
+export function sceneRangesForLayout(scenes: readonly SceneOffset[], scrollTravel: number): SceneRanges {
+  if (scenes.length !== SCENE_IDS.length || scrollTravel <= 0) return SCENE_RANGES;
+  const progressAt = (offset: number) => clampProgress(offset / scrollTravel);
+  return {
+    brand: [0, progressAt(scenes[0]!.bottom)],
+    transitionOne: [progressAt(scenes[0]!.bottom), progressAt(scenes[1]!.top)],
+    cycle: [progressAt(scenes[1]!.top), progressAt(scenes[1]!.bottom)],
+    transitionTwo: [progressAt(scenes[1]!.bottom), progressAt(scenes[2]!.top)],
+    roles: [progressAt(scenes[2]!.top), progressAt(scenes[2]!.bottom)],
+    transitionThree: [progressAt(scenes[2]!.bottom), progressAt(scenes[3]!.top)],
+    services: [progressAt(scenes[3]!.top), progressAt(scenes[3]!.bottom)],
+    transitionFour: [progressAt(scenes[3]!.bottom), progressAt(scenes[4]!.top)],
+    transform: [progressAt(scenes[4]!.top), 1],
+  };
+}
+
+export function updateSceneTimelineLayout(scenes: readonly SceneOffset[], scrollTravel: number): void {
+  activeRanges = sceneRangesForLayout(scenes, scrollTravel);
+  activeTransitions = getTransitions(activeRanges);
+}
 
 const CAMERA_POSES: readonly CameraPose[] = [
   { position: [0, 0, 9.2], target: [0, 0, 0] },
@@ -37,7 +79,7 @@ export function clampProgress(progress: number): number {
 }
 
 export function sceneProgress(progress: number, scene: SceneId): number {
-  const [start, end] = SCENE_RANGES[scene];
+  const [start, end] = activeRanges[scene];
   if (progress <= start) return 0;
   if (progress >= end) return 1;
   return (progress - start) / (end - start);
@@ -46,8 +88,8 @@ export function sceneProgress(progress: number, scene: SceneId): number {
 export function sceneVisibility(progress: number, scene: SceneId): number {
   const p = clampProgress(progress);
   const index = SCENE_IDS.indexOf(scene);
-  const entry = index > 0 ? SCENE_TRANSITIONS[index - 1] : undefined;
-  const exit = index < SCENE_IDS.length - 1 ? SCENE_TRANSITIONS[index] : undefined;
+  const entry = index > 0 ? activeTransitions[index - 1] : undefined;
+  const exit = index < SCENE_IDS.length - 1 ? activeTransitions[index] : undefined;
   const fadeIn = entry
     ? easeInOutCubic((p - entry[0]) / (entry[1] - entry[0]))
     : 1;
@@ -89,8 +131,8 @@ function interpolatePose(segment: number, progress: number, output?: MutableCame
 
 export function cameraPoseAt(progress: number, output?: MutableCameraPose): CameraPose {
   const p = clampProgress(progress);
-  for (let segment = 0; segment < SCENE_TRANSITIONS.length; segment += 1) {
-    const [start, end] = SCENE_TRANSITIONS[segment]!;
+  for (let segment = 0; segment < activeTransitions.length; segment += 1) {
+    const [start, end] = activeTransitions[segment]!;
     if (p < start) return CAMERA_POSES[segment]!;
     if (p <= end) {
       const localProgress = easeInOutCubic((p - start) / (end - start));
@@ -104,7 +146,7 @@ export function sceneIndexAt(progress: number): number {
   const p = clampProgress(progress);
   return SCENE_IDS.findIndex((_, index) => {
     const nextScene = SCENE_IDS[index + 1];
-    return nextScene === undefined || p < SCENE_RANGES[nextScene][0];
+    return nextScene === undefined || p < activeRanges[nextScene][0];
   });
 }
 
@@ -114,6 +156,6 @@ export function cameraDepth(progress: number): number {
 
 export function progressForSceneIndex(index: number): number {
   const safeIndex = Math.min(SCENE_IDS.length - 1, Math.max(0, Math.trunc(index)));
-  const [start, end] = SCENE_RANGES[SCENE_IDS[safeIndex]];
+  const [start, end] = activeRanges[SCENE_IDS[safeIndex]];
   return (start + end) / 2;
 }

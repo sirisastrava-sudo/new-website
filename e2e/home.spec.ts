@@ -97,3 +97,88 @@ test("the mobile Home fits a narrow viewport without horizontal scrolling", asyn
   }));
   expect(widths.content).toBeLessThanOrEqual(widths.viewport);
 });
+
+test("scene scroll positions stay aligned with their content on desktop and mobile", async ({ page }) => {
+  test.setTimeout(60_000);
+  const viewports = [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ];
+
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+
+    const scenes = await page.locator(".home-scene").evaluateAll((elements) =>
+      elements.map((element) => {
+        const bounds = element.getBoundingClientRect();
+        const content = element.querySelector<HTMLElement>(".home-scene__inner")!.getBoundingClientRect();
+        return {
+          top: bounds.top + window.scrollY,
+          height: bounds.height,
+          contentCenter: content.top + window.scrollY + content.height / 2,
+        };
+      }),
+    );
+    const maximumScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    const sceneIndices = scenes.map((_, index) => index);
+
+    if (viewport.width > 720) {
+      const ranges = await page.evaluate(() => {
+        const root = document.querySelector<HTMLElement>("[data-testid='home-experience']")!;
+        const travel = root.offsetHeight - window.innerHeight;
+        const rootTop = root.getBoundingClientRect().top;
+        return [...document.querySelectorAll<HTMLElement>(".home-story > .home-scene, .home-story > .home-transition")]
+          .map((element) => {
+            const bounds = element.getBoundingClientRect();
+            return [
+              Math.min(1, Math.max(0, (bounds.top - rootTop) / travel)),
+              Math.min(1, Math.max(0, (bounds.bottom - rootTop) / travel)),
+            ];
+          });
+      });
+      const expectedRanges = [
+        [0, 0.18], [0.18, 0.24], [0.24, 0.44], [0.44, 0.5],
+        [0.5, 0.68], [0.68, 0.74], [0.74, 0.9], [0.9, 0.96], [0.96, 1],
+      ];
+      expect(ranges).toHaveLength(expectedRanges.length);
+      ranges.forEach((range, index) => {
+        expect(range[0]).toBeCloseTo(expectedRanges[index]![0]!, 2);
+        expect(range[1]).toBeCloseTo(expectedRanges[index]![1]!, 2);
+      });
+    }
+
+    for (const index of [...sceneIndices, ...sceneIndices.slice().reverse()]) {
+      const scene = scenes[index]!;
+      const target = Math.min(maximumScroll, Math.max(0, scene.contentCenter - viewport.height / 2));
+      await page.evaluate((scrollTop) => new Promise<void>((resolve) => {
+        window.scrollTo({ top: scrollTop, behavior: "instant" });
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }), target);
+      const activeIndex = await page.locator(".home-progress__link").evaluateAll((links) =>
+        links.findIndex((link) => link.getAttribute("aria-current") === "step"),
+      );
+      expect(activeIndex).toBe(index);
+
+      const bounds = await page.locator(".home-scene").nth(index).evaluate((element) => {
+        const sceneBounds = element.getBoundingClientRect();
+        const contentBounds = element.querySelector<HTMLElement>(".home-scene__inner")!.getBoundingClientRect();
+        return {
+          sceneTop: sceneBounds.top,
+          sceneBottom: sceneBounds.bottom,
+          contentTop: contentBounds.top,
+          contentBottom: contentBounds.bottom,
+        };
+      });
+      expect(bounds.contentTop).toBeGreaterThanOrEqual(bounds.sceneTop - 1);
+      expect(bounds.contentBottom).toBeLessThanOrEqual(bounds.sceneBottom + 1);
+    }
+
+    const widths = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth,
+    }));
+    expect(widths.content).toBeLessThanOrEqual(widths.viewport);
+  }
+});

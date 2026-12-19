@@ -8,6 +8,7 @@ import {
   SCENE_RANGES,
   sceneIndexAt,
   sceneProgress,
+  sceneRangesForLayout,
   sceneVisibility,
 } from "../scroll/sceneTimeline";
 
@@ -59,6 +60,27 @@ describe("home scene timeline", () => {
       expect(incoming).toBeCloseTo(0.5);
       expect(outgoing + incoming).toBeCloseTo(1);
     }
+  });
+
+  it("derives transition thresholds from responsive scene and spacer dimensions", () => {
+    const layout = [
+      { top: 0, bottom: 700 },
+      { top: 880, bottom: 1840 },
+      { top: 2020, bottom: 3060 },
+      { top: 3220, bottom: 4300 },
+      { top: 4480, bottom: 6900 },
+    ];
+    const ranges = sceneRangesForLayout(layout, 7000);
+
+    expect(ranges.brand).toEqual([0, 0.1]);
+    expect(ranges.transitionOne).toEqual([0.1, 0.12571428571428572]);
+    expect(ranges.cycle).toEqual([0.12571428571428572, 0.26285714285714284]);
+    expect(ranges.transitionTwo).toEqual([0.26285714285714284, 0.2885714285714286]);
+    expect(ranges.roles).toEqual([0.2885714285714286, 0.43714285714285717]);
+    expect(ranges.transitionThree).toEqual([0.43714285714285717, 0.46]);
+    expect(ranges.services).toEqual([0.46, 0.6142857142857143]);
+    expect(ranges.transitionFour).toEqual([0.6142857142857143, 0.64]);
+    expect(ranges.transform).toEqual([0.64, 1]);
   });
 
   it("clamps scene progress and identifies the five active scene ranges", () => {
