@@ -318,7 +318,7 @@ tr:last-child td { border-bottom: 0; }
 .home-cycle__footer { display: flex; align-items: center; justify-content: center; gap: 9px; width: fit-content; max-width: 100%; margin: 22px auto 0; padding: 11px 17px; border: 1px solid rgba(242,181,58,.7); border-radius: 999px; background: rgba(255,255,255,.9); color: var(--home-navy); font-size: .78rem; font-weight: 700; text-align: center; }
 .home-cycle__footer svg { flex: 0 0 auto; color: var(--home-gold); }
 .home-brand { display: grid; justify-items: center; text-align: center; }
-.home-brand__emblem { display: grid; place-items: center; width: 134px; height: 134px; margin-bottom: 19px; border: 2px solid var(--home-gold); border-radius: 44% 56% 48% 52%; background: radial-gradient(circle, #fff, #edf8f6); color: var(--home-teal); box-shadow: 0 0 0 12px rgba(242,181,58,.08), 0 18px 50px rgba(11,42,91,.13); animation: home-emblem-float 5s ease-in-out infinite; }
+.home-brand__emblem { display: grid; place-items: center; width: 134px; height: 134px; margin-bottom: 19px; border: 2px solid var(--home-gold); border-radius: 44% 56% 48% 52%; background: radial-gradient(circle, #fff, #edf8f6); color: var(--home-teal); box-shadow: 0 0 0 12px rgba(242,181,58,.08), 0 18px 50px rgba(11,42,91,.13); }
 .home-brand h1 { margin: 12px 0 4px; color: var(--home-navy); font-family: Georgia, "Times New Roman", serif; font-size: clamp(3.3rem, 8vw, 6.8rem); font-weight: 500; letter-spacing: .19em; text-indent: .19em; }
 .home-brand__ornament { display: flex; align-items: center; gap: 12px; width: min(430px, 76vw); color: var(--home-gold); }
 .home-brand__ornament span { height: 1px; flex: 1; background: linear-gradient(90deg, transparent, var(--home-gold)); }
@@ -347,7 +347,6 @@ body:has(.home-experience) .preview-notice ~ .site-header { top: 36px; }
 body:has(.home-experience) .primary-nav a, body:has(.home-experience) .header-actions .text-link { color: var(--home-navy); }
 body:has(.home-experience) .header-actions .button-dark { background: var(--home-navy); }
 @keyframes home-cue-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
-@keyframes home-emblem-float { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7px) rotate(1deg); } }
 
 @media (max-width: 1000px) {
   .service-grid { grid-template-columns: repeat(2, 1fr); }

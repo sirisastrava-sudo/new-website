@@ -1,11 +1,77 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { HOME_COLORS, SCENE_SPACING } from "../tokens";
-import { cameraDepth } from "../scroll/sceneTimeline";
+import {
+  cameraPoseAt,
+  clampProgress,
+  easeInOutCubic,
+  sceneProgress,
+  sceneVisibility,
+  type MutableCameraPose,
+  type SceneId,
+} from "../scroll/sceneTimeline";
 import { getProgress } from "../scroll/progressStore";
+
+type OpacityMaterial = THREE.Material & { opacity: number };
+type FadedMaterial = {
+  material: OpacityMaterial;
+  opacity: number;
+  transparent: boolean;
+  depthWrite: boolean;
+};
+
+function isOpacityMaterial(material: THREE.Material): material is OpacityMaterial {
+  return "opacity" in material;
+}
+
+function ScrollScene({ id, children }: { id: SceneId; children: React.ReactNode }) {
+  const scene = useRef<THREE.Group>(null!);
+  const materials = useRef<FadedMaterial[]>([]);
+
+  useEffect(() => {
+    const faded: FadedMaterial[] = [];
+    scene.current.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const meshMaterials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of meshMaterials) {
+        if (!isOpacityMaterial(material)) continue;
+        faded.push({
+          material,
+          opacity: material.opacity,
+          transparent: material.transparent,
+          depthWrite: material.depthWrite,
+        });
+      }
+    });
+    materials.current = faded;
+    return () => {
+      for (const entry of faded) {
+        entry.material.opacity = entry.opacity;
+        entry.material.transparent = entry.transparent;
+        entry.material.depthWrite = entry.depthWrite;
+      }
+    };
+  }, []);
+
+  useFrame(() => {
+    const visibility = sceneVisibility(getProgress(), id);
+    scene.current.visible = visibility > 0;
+    for (const entry of materials.current) {
+      const transparent = entry.transparent || visibility < 1;
+      if (entry.material.transparent !== transparent) {
+        entry.material.transparent = transparent;
+        entry.material.needsUpdate = true;
+      }
+      entry.material.opacity = entry.opacity * visibility;
+      entry.material.depthWrite = visibility < 1 ? false : entry.depthWrite;
+    }
+  });
+
+  return <group ref={scene}>{children}</group>;
+}
 
 function Ring({ radius, tube, color, dashed = false }: { radius: number; tube: number; color: string; dashed?: boolean }) {
   if (!dashed) {
@@ -46,9 +112,10 @@ function Branch({ points, color = HOME_COLORS.green, radius = 0.035 }: { points:
 function TransformWorld({ position }: { position: [number, number, number] }) {
   const orbit = useRef<THREE.Group>(null!);
   const bars = useRef<THREE.Group>(null!);
-  useFrame(({ clock }, delta) => {
-    orbit.current.rotation.z += delta * 0.035;
-    bars.current.scale.y = 1 + Math.sin(clock.elapsedTime * 1.6) * 0.025;
+  useFrame(() => {
+    const progress = sceneProgress(getProgress(), "transform");
+    orbit.current.rotation.z = progress * 0.12;
+    bars.current.scale.y = 1 + Math.sin(progress * Math.PI * 2) * 0.025;
   });
   const satellites: Array<{ position: [number, number, number]; color: string }> = [
     { position: [0, 3.2, 0.1], color: HOME_COLORS.teal },
@@ -86,27 +153,40 @@ function TransformWorld({ position }: { position: [number, number, number] }) {
 }
 
 function ServiceWorld({ position }: { position: [number, number, number] }) {
+  const cards = useRef<THREE.Group>(null!);
   const cardColors = [HOME_COLORS.teal, HOME_COLORS.navy, HOME_COLORS.green];
+  useFrame(() => {
+    const progress = sceneProgress(getProgress(), "services");
+    for (let index = 0; index < cardColors.length; index += 1) {
+      const card = cards.current.children[index];
+      if (!card) continue;
+      const enter = easeInOutCubic(clampProgress((progress - index * 0.06) / 0.32));
+      card.rotation.y = (index - 1) * 0.16 * (1 - enter);
+      card.position.y = (index === 1 ? 0.15 : -0.08) + Math.sin(progress * Math.PI) * 0.1;
+    }
+  });
   return (
     <group position={position}>
-      {cardColors.map((color, index) => {
-        const x = (index - 1) * 2.45;
-        const y = index === 1 ? 0.15 : -0.08;
-        return (
-          <group key={index} position={[x, y, index === 1 ? 0.15 : 0]}>
-            <mesh position={[0, 0, -0.18]}><boxGeometry args={[2, 3.35, 0.22]} /><meshPhysicalMaterial color="#ffffff" metalness={0.12} roughness={0.26} clearcoat={0.7} /></mesh>
-            <mesh position={[0, 0.88, -0.02]}><boxGeometry args={[1.25, 0.9, 0.08]} /><meshStandardMaterial color={color} roughness={0.3} /></mesh>
-            <mesh position={[0, 1.45, 0.02]}><torusGeometry args={[0.27, 0.07, 12, 32]} /><meshStandardMaterial color={HOME_COLORS.gold} metalness={0.7} roughness={0.2} /></mesh>
-            {[0, 1, 2, 3].map((item) => (
-              <group key={item} position={[-0.66 + (item % 2) * 0.78, 0.12 - Math.floor(item / 2) * 0.55, 0.04]}>
-                <mesh><circleGeometry args={[0.075, 20]} /><meshBasicMaterial color={color} /></mesh>
-                <mesh position={[0.34, 0, 0]}><boxGeometry args={[0.42, 0.045, 0.035]} /><meshStandardMaterial color={HOME_COLORS.navy} roughness={0.5} /></mesh>
+      <group ref={cards}>
+        {cardColors.map((color, index) => {
+          const x = (index - 1) * 2.45;
+          const y = index === 1 ? 0.15 : -0.08;
+          return (
+              <group key={index} position={[x, y, index === 1 ? 0.15 : 0]}>
+                <mesh position={[0, 0, -0.18]}><boxGeometry args={[2, 3.35, 0.22]} /><meshPhysicalMaterial color="#ffffff" metalness={0.12} roughness={0.26} clearcoat={0.7} /></mesh>
+                <mesh position={[0, 0.88, -0.02]}><boxGeometry args={[1.25, 0.9, 0.08]} /><meshStandardMaterial color={color} roughness={0.3} /></mesh>
+                <mesh position={[0, 1.45, 0.02]}><torusGeometry args={[0.27, 0.07, 12, 32]} /><meshStandardMaterial color={HOME_COLORS.gold} metalness={0.7} roughness={0.2} /></mesh>
+                {[0, 1, 2, 3].map((item) => (
+                  <group key={item} position={[-0.66 + (item % 2) * 0.78, 0.12 - Math.floor(item / 2) * 0.55, 0.04]}>
+                    <mesh><circleGeometry args={[0.075, 20]} /><meshBasicMaterial color={color} /></mesh>
+                    <mesh position={[0.34, 0, 0]}><boxGeometry args={[0.42, 0.045, 0.035]} /><meshStandardMaterial color={HOME_COLORS.navy} roughness={0.5} /></mesh>
+                  </group>
+                ))}
+                <mesh position={[0, -1.25, 0.03]}><sphereGeometry args={[0.31, 24, 24]} /><meshStandardMaterial color={color} metalness={0.36} roughness={0.25} /></mesh>
               </group>
-            ))}
-            <mesh position={[0, -1.25, 0.03]}><sphereGeometry args={[0.31, 24, 24]} /><meshStandardMaterial color={color} metalness={0.36} roughness={0.25} /></mesh>
-          </group>
-        );
-      })}
+          );
+        })}
+      </group>
       <mesh position={[0, -2.05, 0]}><boxGeometry args={[8.4, 0.62, 0.18]} /><meshPhysicalMaterial color="#fffdf8" metalness={0.15} roughness={0.28} clearcoat={0.7} /></mesh>
       {[-3, -1, 1, 3].map((x, index) => (
         <group key={index} position={[x, -2.05, 0.17]}>
@@ -121,7 +201,9 @@ function ServiceWorld({ position }: { position: [number, number, number] }) {
 function RolesWorld({ position }: { position: [number, number, number] }) {
   const ring = useRef<THREE.Group>(null!);
   useFrame(({ pointer }, delta) => {
+    const progress = sceneProgress(getProgress(), "roles");
     ring.current.rotation.y = THREE.MathUtils.damp(ring.current.rotation.y, pointer.x * 0.08, 3, delta);
+    ring.current.rotation.z = progress * 0.08;
   });
   return (
     <group position={position} ref={ring}>
@@ -157,8 +239,12 @@ function Emblem({ position, scale = 1 }: { position: [number, number, number]; s
 
 function CycleWorld({ position }: { position: [number, number, number] }) {
   const loop = useRef<THREE.Group>(null!);
-  useFrame(({ clock }) => {
-    loop.current.rotation.z = Math.sin(clock.elapsedTime * 0.1) * 0.025;
+  const pulse = useRef<THREE.Mesh>(null!);
+  useFrame(() => {
+    const progress = sceneProgress(getProgress(), "cycle");
+    const phase = progress * Math.PI * 2;
+    loop.current.rotation.z = progress * Math.PI * 0.08;
+    pulse.current.position.set(Math.cos(phase) * 3.05, Math.sin(phase) * 3.05, 0.2);
   });
   const nodes: Array<{ position: [number, number, number]; color: string }> = [
     { position: [0, 2.65, 0], color: HOME_COLORS.blue },
@@ -178,15 +264,20 @@ function CycleWorld({ position }: { position: [number, number, number] }) {
       ))}
       <Emblem position={[0, 0, 0.2]} scale={0.56} />
       <GlowingNode position={[0, 3.05, 0.08]} color={HOME_COLORS.gold} scale={0.13} />
+      <mesh ref={pulse}>
+        <sphereGeometry args={[0.14, 16, 16]} />
+        <meshBasicMaterial color={HOME_COLORS.gold} toneMapped={false} />
+      </mesh>
     </group>
   );
 }
 
 function BrandWorld({ position }: { position: [number, number, number] }) {
   const emblem = useRef<THREE.Group>(null!);
-  useFrame(({ clock }, delta) => {
-    emblem.current.position.y = Math.sin(clock.elapsedTime * 0.65) * 0.08;
-    emblem.current.rotation.y = THREE.MathUtils.damp(emblem.current.rotation.y, 0, 2, delta);
+  useFrame(() => {
+    const progress = sceneProgress(getProgress(), "brand");
+    emblem.current.position.y = Math.sin(progress * Math.PI) * 0.08;
+    emblem.current.rotation.y = Math.sin(progress * Math.PI * 2) * 0.035;
   });
   return (
     <group position={position} ref={emblem}>
@@ -216,8 +307,8 @@ function Atmosphere({ count }: { count: number }) {
     }
     return values;
   }, [count]);
-  useFrame(({ clock }) => {
-    points.current.rotation.z = clock.elapsedTime * 0.002;
+  useFrame(() => {
+    points.current.rotation.z = getProgress() * 0.04;
   });
   return (
     <points ref={points}>
@@ -232,13 +323,14 @@ function Atmosphere({ count }: { count: number }) {
 export function SceneWorld({ particleCount }: { particleCount: number }) {
   const cameraTarget = useRef(new THREE.Vector3());
   const desiredCamera = useRef(new THREE.Vector3());
+  const cameraPose = useRef<MutableCameraPose>({ position: [0, 0, 0], target: [0, 0, 0] });
   const { camera, pointer } = useThree();
 
-  useFrame((_, delta) => {
-    const z = cameraDepth(getProgress());
-    desiredCamera.current.set(pointer.x * 0.32, pointer.y * 0.24, z + 9.2);
-    cameraTarget.current.set(pointer.x * 0.12, pointer.y * 0.1, z);
-    camera.position.lerp(desiredCamera.current, 1 - Math.exp(-delta * 3.5));
+  useFrame(() => {
+    const pose = cameraPoseAt(getProgress(), cameraPose.current);
+    desiredCamera.current.set(pose.position[0] + pointer.x * 0.32, pose.position[1] + pointer.y * 0.24, pose.position[2]);
+    cameraTarget.current.set(pose.target[0] + pointer.x * 0.12, pose.target[1] + pointer.y * 0.1, pose.target[2]);
+    camera.position.copy(desiredCamera.current);
     camera.lookAt(cameraTarget.current);
   });
 
@@ -251,11 +343,11 @@ export function SceneWorld({ particleCount }: { particleCount: number }) {
       <pointLight position={[-5, 2, 4]} intensity={24} color={HOME_COLORS.teal} distance={14} />
       <pointLight position={[4, -2, -18]} intensity={18} color={HOME_COLORS.gold} distance={16} />
       <Atmosphere count={particleCount} />
-      <BrandWorld position={[0, 0, 0]} />
-      <CycleWorld position={[0, 0, -SCENE_SPACING]} />
-      <RolesWorld position={[0, 0, -SCENE_SPACING * 2]} />
-      <ServiceWorld position={[0, 0, -SCENE_SPACING * 3]} />
-      <TransformWorld position={[0, 0, -SCENE_SPACING * 4]} />
+      <ScrollScene id="brand"><BrandWorld position={[0, 0, 0]} /></ScrollScene>
+      <ScrollScene id="cycle"><CycleWorld position={[0, 0, -SCENE_SPACING]} /></ScrollScene>
+      <ScrollScene id="roles"><RolesWorld position={[0, 0, -SCENE_SPACING * 2]} /></ScrollScene>
+      <ScrollScene id="services"><ServiceWorld position={[0, 0, -SCENE_SPACING * 3]} /></ScrollScene>
+      <ScrollScene id="transform"><TransformWorld position={[0, 0, -SCENE_SPACING * 4]} /></ScrollScene>
     </>
   );
 }
